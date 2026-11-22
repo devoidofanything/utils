@@ -1,4 +1,4 @@
-module utils
+module github.com/devoidofanything/utils
 
 go 1.27
 
