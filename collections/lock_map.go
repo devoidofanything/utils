@@ -13,9 +13,10 @@ import (
 */
 
 type LockMap[K comparable] struct {
-	m       map[K]*sync.Mutex
-	mu      sync.RWMutex
-	counter int
+	m         map[K]*sync.Mutex
+	mu        sync.RWMutex
+	counter   int
+	counterMu sync.Mutex
 }
 
 func NewLockMap[K comparable]() *LockMap[K] {
@@ -30,7 +31,9 @@ func (s *LockMap[K]) Lock(key K) {
 	s.mu.RUnlock()
 	if ok {
 		v.Lock()
+		s.counterMu.Lock()
 		s.counter++
+		s.counterMu.Unlock()
 		return
 	}
 	s.mu.Lock()
@@ -38,13 +41,17 @@ func (s *LockMap[K]) Lock(key K) {
 	v, ok = s.m[key]
 	if ok {
 		v.Lock()
+		s.counterMu.Lock()
 		s.counter++
+		s.counterMu.Unlock()
 		return
 	}
 
 	s.m[key] = &sync.Mutex{}
 	s.m[key].Lock()
+	s.counterMu.Lock()
 	s.counter++
+	s.counterMu.Unlock()
 }
 
 func (s *LockMap[K]) Unlock(key K) {
@@ -53,7 +60,9 @@ func (s *LockMap[K]) Unlock(key K) {
 	s.mu.RUnlock()
 	if ok {
 		v.Unlock()
+		s.counterMu.Lock()
 		s.counter--
+		s.counterMu.Unlock()
 	}
 }
 
@@ -64,4 +73,10 @@ func (s *LockMap[K]) DeleteKeys(keys []K) {
 		delete(s.m, k)
 	}
 	s.mu.Unlock()
+}
+
+func (s *LockMap[K]) GetLockedCount() int {
+	s.counterMu.Lock()
+	defer s.counterMu.Unlock()
+	return s.counter
 }
